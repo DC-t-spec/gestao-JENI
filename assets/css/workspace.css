@@ -193,7 +193,7 @@ body:has(dialog[open]){overflow:hidden}
 
 @media screen {
   .auth-container{grid-template-columns:minmax(0,1fr);gap:24px;align-content:center;padding:32px 24px}
-  .auth-container::before,main::after{
+  .auth-container::before{
     content:"";display:block;pointer-events:none;
     background:url("../ui/jeni.svg") center/contain no-repeat;
     aspect-ratio:1396/680;
@@ -201,9 +201,28 @@ body:has(dialog[open]){overflow:hidden}
   .auth-container::before{width:min(70vw,330px);opacity:.87}
   .auth-box h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0;margin:0}
   .auth-box>p:after{font-size:23px}
-  main::after{width:min(48%,225px);margin:32px auto 0;opacity:.45}
 }
 @media screen and (min-width:921px){
   .auth-container{grid-template-columns:minmax(0,650px) minmax(370px,430px);justify-content:center;gap:6vw;padding:6vw}
   .auth-container::before{width:100%;opacity:.73}
+}
+
+@media screen {
+  html{scroll-padding-top:72px}
+  .command{position:sticky;top:0;z-index:9;box-shadow:0 4px 15px #10283908}
+  .command::after{
+    content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    background:#092f30 url("../ui/jeni.svg") center / auto 94% no-repeat;
+    width:124px;height:54px;border-radius:14px;pointer-events:none;
+    box-shadow:0 3px 8px #09393226;
+  }
+}
+@media screen and (max-width:680px){
+  .command::after{width:98px;height:46px}
+  .command #find{font-size:0;gap:0;padding:10px}
+  .command{gap:3px;padding-inline:10px}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+  .command::after{animation:jeni-float 4s ease-in-out infinite}
+  @keyframes jeni-float{0%,100%{translate:0 -2px}50%{translate:0 2px}}
 }
