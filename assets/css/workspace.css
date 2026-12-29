@@ -210,19 +210,20 @@ body:has(dialog[open]){overflow:hidden}
 @media screen {
   html{scroll-padding-top:72px}
   .command{position:sticky;top:0;z-index:9;box-shadow:0 4px 15px #10283908}
-  .command::after{
+  .command > span{position:relative;min-width:0;height:100%}
+  .command > span::after{
     content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
     background:#092f30 url("../ui/jeni.svg") center / auto 94% no-repeat;
-    width:124px;height:54px;border-radius:14px;pointer-events:none;
+    width:min(124px,100%);height:54px;border-radius:14px;pointer-events:none;
     box-shadow:0 3px 8px #09393226;
   }
 }
 @media screen and (max-width:680px){
-  .command::after{width:98px;height:46px}
+  .command > span::after{width:min(98px,100%);height:46px}
   .command #find{font-size:0;gap:0;padding:10px}
   .command{gap:3px;padding-inline:10px}
 }
 @media screen and (prefers-reduced-motion:no-preference){
-  .command::after{animation:jeni-float 4s ease-in-out infinite}
-  @keyframes jeni-float{0%,100%{translate:0 -2px}50%{translate:0 2px}}
+  .command > span::after{animation:jeni-slide 8s ease-in-out infinite alternate}
+  @keyframes jeni-slide{from{left:0;transform:translate(0,-50%)}to{left:100%;transform:translate(-100%,-50%)}}
 }
