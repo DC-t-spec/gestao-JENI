@@ -24,6 +24,7 @@ async function loadUserProfile(user) {
   if (!user) {
     state.currentUser = null;
     state.profile = null;
+    document.querySelector('#management-link')?.setAttribute('hidden','');
     return null;
   }
 
@@ -38,10 +39,12 @@ async function loadUserProfile(user) {
   if (error) {
     console.error('Erro ao carregar perfil:', error);
     state.profile = null;
+    document.querySelector('#management-link')?.setAttribute('hidden','');
     return null;
   }
 
   state.profile = data;
+  document.querySelector('#management-link')?.toggleAttribute('hidden', data?.role !== 'admin');
 
   if (userInfo) {
     userInfo.textContent = `${data.email} · ${data.role}`;
@@ -175,6 +178,7 @@ export async function initAuth() {
   } else {
     state.currentUser = null;
     state.profile = null;
+    document.querySelector('#management-link')?.setAttribute('hidden','');
 
     if (authView) authView.hidden = false;
     if (appView) appView.hidden = true;

@@ -1,8 +1,10 @@
 import { supabase } from './core/supabase-client.js';
 import { validateFinancialAccountBalances } from './services/financial.service.js';
 
+import {culturePanel} from './cultura.js';
 const departments = {
-  direccao: ['Direcção e Administração', 'Decisões, reuniões e documentos institucionais'],
+  cultura: ['Cultura e eventos','Agenciamento, produção própria e serviços para terceiros'],
+  direccao: ['Visão geral', 'Finanças, sócios e quotas da JENI'],
   financeiro: ['Financeiro', 'Receitas institucionais, quotas e visão financeira consolidada'],
   projectos: ['Projectos e Candidaturas', 'Projectos, financiadores, candidaturas e prazos'],
   marketing: ['Marketing e Comunicação', 'Campanhas, conteúdos, canais e resultados'],
@@ -123,7 +125,9 @@ async function renderDepartment(key) {
   document.querySelector('#department-title').textContent = departments[key][0];
   document.querySelector('#department-subtitle').textContent = departments[key][1];
   document.querySelectorAll('[data-department]').forEach(b => b.classList.toggle('active', b.dataset.department === key));
-  if (key === 'direccao') return renderDirection();
+  content.textContent='A carregar…';
+  if (key === 'cultura') return culturePanel(content,renderDepartment).catch(showError);
+  if (key === 'direccao') return renderDirection().catch(showError);
   if (key === 'financeiro') return renderFinance();
   if (key === 'projectos') return renderProjects();
   if (key === 'marketing') return renderMarketing();
@@ -162,8 +166,10 @@ async function renderDirection() {
   const totalReceived=Number(s.institutional_income||0)+chickenReceived+eggsReceived
     +Number(s.project_income||0)+Number(s.partner_dues_income||0);
   content.innerHTML=`<div class="grid gap-14">
+    <div class="hero"><div>Saldo geral do sistema<strong>${money(systemBalance)}</strong>Quotas pagas · ${money(s.partner_dues_income)}</div>
+    <button class="btn" id="open-culture">Cultura e eventos →</button></div>
     <div class="dashboard-grid">
-      ${stat('Saldo geral do sistema',money(systemBalance))}${stat('Receitas do mês',money(monthlyIncome))}
+      ${stat('Quotas do mês',money(monthlyDues))}${stat('Receitas do mês',money(monthlyIncome))}
       ${stat('Despesas do mês',money(monthlyExpenses))}${stat('Resultado do mês',money(monthlyIncome-monthlyExpenses))}
       ${stat('Total por receber',money(systemReceivable))}${stat('Total a pagar',money(finance.total_payable))}
     </div>
@@ -202,6 +208,7 @@ async function renderDirection() {
       <div class="card"><h3>Últimas quotas</h3>${simpleTable(['Mês','Sócio','Valor'],(dues||[]).map(d=>[d.due_month,d.partner_name,money(d.amount)]))}</div>
     </div></div>`;
   document.querySelector('#partner-form').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const{error}=await supabase.from('partners').insert({full_name:fd.get('full_name'),email:fd.get('email')||null,phone:fd.get('phone')||null,monthly_due:Number(fd.get('monthly_due')),joined_at:fd.get('joined_at')||null,notes:fd.get('notes')||null,created_by:profile.id});if(error)return feedback(error.message,'partner-feedback');await renderDirection();});
+  document.querySelector('#open-culture').onclick=()=>renderDepartment('cultura');
   document.querySelector('#direction-due-form').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const{error}=await supabase.from('partner_dues').insert({partner_name:fd.get('partner_name'),due_month:`${fd.get('due_month')}-01`,payment_date:fd.get('payment_date'),amount:Number(fd.get('amount')),created_by:profile.id});if(error)return feedback(error.message,'direction-due-feedback');await renderDirection();});
   bindActions(renderDirection);
 }
@@ -255,7 +262,7 @@ async function renderFinance() {
   const accountOpts=(accounts||[]).filter(a=>a.is_active).map(a=>`<option value="${a.id}">${a.account_name} — ${money(a.current_balance)}</option>`).join('');
   const projectOpts=(projects||[]).map(p=>`<option value="${p.id}">${p.project_name}</option>`).join('');
   const obligationOpts=(obligations||[]).filter(o=>!['paid','cancelled'].includes(o.status)).map(o=>`<option value="${o.id}">${o.description} — falta ${money(Number(o.total_amount)-Number(o.paid_amount))}</option>`).join('');
-  const depts='<option value="direccao">Direcção</option><option value="financeiro">Financeiro</option><option value="projectos">Projectos</option><option value="marketing">Marketing</option><option value="artistas">Agência de Artistas</option><option value="avicultura">Avicultura</option><option value="tarefas">Tarefas e Agenda</option><option value="recursos-humanos">Recursos Humanos</option>';
+  const depts='<option value="direccao">Direcção</option><option value="financeiro">Financeiro</option><option value="projectos">Projectos</option><option value="marketing">Marketing</option><option value="artistas">Cultura e eventos</option><option value="avicultura">Avicultura</option><option value="tarefas">Tarefas e Agenda</option><option value="recursos-humanos">Recursos Humanos</option>';
   const receivedThisMonth=Number(s.month_income||0)+poultry.periodChickenReceived+poultry.periodEggReceived
     +monthlyDues+monthlyProjectIncome;
   content.innerHTML=`<div class="grid gap-14">
@@ -347,7 +354,15 @@ async function renderFinance() {
   insertForm('#finance-budget-form','finance_budgets',fd=>({title:fd.get('title'),department:fd.get('department'),project_id:fd.get('project_id')||null,period_start:fd.get('period_start'),period_end:fd.get('period_end'),budget_amount:Number(fd.get('budget_amount')),notes:fd.get('notes')||null,created_by:profile.id}),'finance-budget-feedback');
   insertForm('#finance-transfer-form','finance_transfers',fd=>({transfer_date:fd.get('transfer_date'),from_account_id:fd.get('from_account_id'),to_account_id:fd.get('to_account_id'),amount:Number(fd.get('amount')),fee_amount:Number(fd.get('fee_amount')||0),document_url:fd.get('document_url')||null,notes:fd.get('notes')||null,created_by:profile.id}),'finance-transfer-feedback');
   insertForm('#finance-advance-form','finance_advances',fd=>({advance_type:fd.get('advance_type'),beneficiary_name:fd.get('beneficiary_name'),request_date:fd.get('request_date'),settlement_due_date:fd.get('settlement_due_date')||null,amount:Number(fd.get('amount')),department:fd.get('department'),project_id:fd.get('project_id')||null,status:fd.get('status'),document_url:fd.get('document_url')||null,purpose:fd.get('purpose'),created_by:profile.id}),'finance-advance-feedback');
-  document.querySelector('#finance-payment-form').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),id=fd.get('obligation_id');const o=(obligations||[]).find(x=>x.id===id),amount=Number(fd.get('amount'));if(!o)return feedback('Conta não encontrada.','finance-payment-feedback');if(amount>Number(o.total_amount)-Number(o.paid_amount))return feedback('O valor excede o saldo da conta.','finance-payment-feedback');const payment={obligation_id:id,payment_date:fd.get('payment_date'),amount,account_id:fd.get('account_id'),payment_method:fd.get('payment_method'),document_url:fd.get('document_url')||null,notes:fd.get('notes')||null,created_by:profile.id};const{error}=await supabase.from('finance_payments').insert(payment);if(error)return feedback(error.message,'finance-payment-feedback');const total=Number(o.paid_amount)+amount;await supabase.from('finance_obligations').update({paid_amount:total,status:total>=Number(o.total_amount)?'paid':'partial',updated_at:new Date().toISOString()}).eq('id',id);await supabase.from('institutional_transactions').insert({transaction_date:fd.get('payment_date'),direction:o.obligation_type==='payable'?'expense':'income',category:o.obligation_type==='payable'?'Pagamento de conta':'Recebimento',department:o.department,description:o.description,amount,account_id:fd.get('account_id'),payment_method:fd.get('payment_method'),project_id:o.project_id||null,approval_status:'approved',approved_by:profile.id,approved_at:new Date().toISOString(),document_url:fd.get('document_url')||null,created_by:profile.id});await renderFinance();});
+  document.querySelector('#finance-payment-form').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),id=fd.get('obligation_id');const o=(obligations||[]).find(x=>x.id===id),amount=Number(fd.get('amount'));if(!o)return feedback('Conta não encontrada.','finance-payment-feedback');if(amount>Number(o.total_amount)-Number(o.paid_amount))return feedback('O valor excede o saldo da conta.','finance-payment-feedback');if(o.cultural_event_id){
+    const button=e.currentTarget.querySelector('button');
+    if(button.disabled)return;
+    button.disabled=true;
+    const {error}=await supabase.rpc('pay_cultural_obligation',{p_id:id,p_receipt:button.dataset.receipt ||= crypto.randomUUID(),p_date:fd.get('payment_date'),p_amount:amount,p_account:fd.get('account_id'),p_method:fd.get('payment_method'),p_document:fd.get('document_url')||null});
+    if(error){button.disabled=false;return feedback(error.message,'finance-payment-feedback');}
+    return renderFinance();
+  }
+  const payment={obligation_id:id,payment_date:fd.get('payment_date'),amount,account_id:fd.get('account_id'),payment_method:fd.get('payment_method'),document_url:fd.get('document_url')||null,notes:fd.get('notes')||null,created_by:profile.id};const{error}=await supabase.from('finance_payments').insert(payment);if(error)return feedback(error.message,'finance-payment-feedback');const total=Number(o.paid_amount)+amount;await supabase.from('finance_obligations').update({paid_amount:total,status:total>=Number(o.total_amount)?'paid':'partial',updated_at:new Date().toISOString()}).eq('id',id);await supabase.from('institutional_transactions').insert({transaction_date:fd.get('payment_date'),direction:o.obligation_type==='payable'?'expense':'income',category:o.obligation_type==='payable'?'Pagamento de conta':'Recebimento',department:o.department,description:o.description,amount,account_id:fd.get('account_id'),payment_method:fd.get('payment_method'),project_id:o.project_id||null,approval_status:'approved',approved_by:profile.id,approved_at:new Date().toISOString(),document_url:fd.get('document_url')||null,created_by:profile.id});await renderFinance();});
   bindActions(renderFinance);
 }
 
@@ -801,7 +816,7 @@ async function renderGeneralReport(filters={period:'monthly'}) {
   document.querySelector('#report-print').addEventListener('click',()=>window.print());
 }
 
-const money=v=>`${Number(v||0).toFixed(2)} MZN`;
+const money=v=>`${Number(v||0).toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2})} MZN`;
 const stat=(label,value)=>`<div class="card stat"><h4>${label}</h4><strong>${value}</strong></div>`;
 const simpleTable=(headers,rows)=>`<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${headers.length}">Sem registos.</td></tr>`}</tbody></table></div>`;
 const actionTable=simpleTable;

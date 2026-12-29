@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./assets/css/components.css">
   <link rel="stylesheet" href="./assets/css/modules.css">
   <link rel="stylesheet" href="./assets/css/gestao.css">
+<link rel="stylesheet" href="./assets/css/jeni.css">
 </head>
 <body>
   <div id="management-loading" class="management-gate">A verificar acesso…</div>
@@ -18,9 +19,10 @@
   </div>
   <div id="management-app" class="management-shell" hidden>
     <aside class="management-sidebar">
-      <div class="management-brand"><small>JENI EMPREENDIMENTOS</small><strong>Gestão Geral</strong></div>
+      <div class="management-brand"><small>GESTÃO EMPRESARIAL</small><strong>JENI</strong></div>
       <nav id="department-nav" class="management-nav">
-        <button data-department="direccao" class="active">Direcção e Administração</button>
+        <button data-department="direccao" class="active">Visão geral</button>
+        <button data-department="cultura">Cultura e eventos</button>
         <button data-department="financeiro">Financeiro</button>
         <button data-department="projectos">Projectos e Candidaturas</button>
         <button data-department="marketing">Marketing e Comunicação</button>
@@ -30,7 +32,7 @@
         <button data-department="recursos-humanos">Recursos Humanos</button>
         <button data-department="relatorios">Relatório Geral</button>
       </nav>
-      <a class="management-back" href="./index.html">← JENI Frangos</a>
+      <a class="management-back" href="./index.html">← Operações e vendas</a>
     </aside>
     <main class="management-main">
       <header class="management-topbar">
@@ -41,6 +43,6 @@
       <section id="management-content"></section>
     </main>
   </div>
-  <script type="module" src="./assets/js/gestao-app.js?v=10"></script>
+  <script type="module" src="./assets/js/gestao-app.js?v=11"></script>
 </body>
 </html>
