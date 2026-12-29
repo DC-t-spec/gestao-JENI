@@ -190,3 +190,20 @@ body:has(dialog[open]){overflow:hidden}
 .brand img,.management-brand img,.auth-box h1 img{display:block;width:min(100%,188px);height:auto;aspect-ratio:1396/680}
 .auth-box h1{margin:-36px -36px 24px;padding:16px;background:#071c1d;border-radius:23px 23px 0 0}
 .auth-box h1 img{width:min(100%,248px)}
+
+@media screen {
+  .auth-container{grid-template-columns:minmax(0,1fr);gap:24px;align-content:center;padding:32px 24px}
+  .auth-container::before,main::after{
+    content:"";display:block;pointer-events:none;
+    background:url("../ui/jeni.svg") center/contain no-repeat;
+    aspect-ratio:1396/680;
+  }
+  .auth-container::before{width:min(70vw,330px);opacity:.87}
+  .auth-box h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0;margin:0}
+  .auth-box>p:after{font-size:23px}
+  main::after{width:min(48%,225px);margin:32px auto 0;opacity:.45}
+}
+@media screen and (min-width:921px){
+  .auth-container{grid-template-columns:minmax(0,650px) minmax(370px,430px);justify-content:center;gap:6vw;padding:6vw}
+  .auth-container::before{width:100%;opacity:.73}
+}
