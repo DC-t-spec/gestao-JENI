@@ -186,3 +186,7 @@ body:has(dialog[open]){overflow:hidden}
 .sheet .form-grid>button.btn-primary{position:sticky;bottom:10px;box-shadow:0 3px 12px #12483820}
 .sheet form{scroll-padding-bottom:70px}
 .sheet input,.sheet select,.sheet textarea{scroll-margin-bottom:80px}
+.brand,.management-brand,.auth-box h1{justify-content:center;padding:0}
+.brand img,.management-brand img,.auth-box h1 img{display:block;width:min(100%,188px);height:auto;aspect-ratio:1396/680}
+.auth-box h1{margin:-36px -36px 24px;padding:16px;background:#071c1d;border-radius:23px 23px 0 0}
+.auth-box h1 img{width:min(100%,248px)}

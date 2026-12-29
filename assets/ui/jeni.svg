@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1396 680" width="1396" height="680">
+  <title>JENI Empreendimentos</title>
+  <defs>
+    <linearGradient id="gold">
+      <stop stop-color="#ad7b30"/><stop offset=".17" stop-color="#d6ad53"/><stop offset=".35" stop-color="#f8df82"/><stop offset=".52" stop-color="#fff0a6"/><stop offset=".73" stop-color="#f6db7c"/><stop offset="1" stop-color="#b08032"/>
+    </linearGradient>
+    <linearGradient id="edge" href="#gold" x1="0" x2="1.36"/>
+  </defs>
+  <g stroke="#95602b" stroke-width="4.5" stroke-linejoin="round" fill="url(#gold)" transform="translate(0 -47)">
+    <path d="M66 273H180V390Q180 427 225 427V517Q66 513 66 377Z"/>
+    <path d="M263 115H383V362H263Z"/>
+    <path d="M425 115H757V204H425Z"/>
+    <path d="M425 273H757V362H547V420H757V510H425Z"/>
+    <path d="M793 115H907L1056 333V115H1171V510H1056L908 294H793Z"/>
+    <path d="M793 384H908V510H793Z"/>
+    <path d="M1206 115H1328V204H1206Z"/>
+    <path d="M1206 273H1328V510H1206Z"/>
+    <g font-family="Arial,Helvetica,sans-serif" font-weight="1000" font-size="101" text-anchor="middle" stroke-width="8" paint-order="stroke">
+      <text x="96" y="657">E</text><text x="189" y="657">M</text><text x="282" y="657">P</text>
+      <text x="370" y="657">R</text><text x="454" y="657">E</text><text x="534" y="657">E</text>
+      <text x="621" y="657">N</text><text x="713" y="657">D</text><text x="781" y="657">I</text>
+      <text x="858" y="657">M</text><text x="951" y="657">E</text><text x="1037" y="657">N</text>
+      <text x="1121" y="657">T</text><text x="1206" y="657">O</text><text x="1298" y="657">S</text>
+    </g>
+  </g>
+</svg>

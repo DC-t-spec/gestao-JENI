@@ -8,9 +8,6 @@ const side=$('aside');
 const nodes=[...nav.children];
 const symbols=admin?'LayoutDashboard Mic Wallet Folder Megaphone Music Bird Calendar Users ChartColumn':'Layers LayoutDashboard ShoppingBasket Boxes ShoppingBag Activity Egg Store IceCreamBowl HandCoins ChartColumn Settings';
 const groups=admin?{0:'Principal',3:'Departamentos',7:'Organização'}:{0:'Principal',2:'Avicultura',7:'Comércio',9:'Gestão'};
-const logo=`<span class="mark">${icon('Layers')}</span><span>JENI<small>${admin?'Gestão empresarial':'Operações'}</small></span>`;
-$('.brand,.management-brand').innerHTML=logo;
-if(!admin)$('.auth-box h1').innerHTML=logo.replace('Operações','Gestão empresarial');
 nodes.forEach((node,i)=>{
   node.insertAdjacentHTML('afterbegin',icon(symbols.split(' ')[i]));
   if(groups[i])node.insertAdjacentHTML('beforebegin','<small class="group">'+groups[i]+'</small>');
