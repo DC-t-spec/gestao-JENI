@@ -1,3 +1,4 @@
+import {sections} from '../workspace.js';
 import { supabase } from '../core/supabase-client.js';
 import { formatMoney, formatNumber, getCurrentUserId } from '../core/utils.js';
 import { setPageHeader } from '../ui/ui.js';
@@ -116,7 +117,7 @@ function openFinancialModal({ title, fields, submitLabel, onSubmit }) {
 }
 
 export async function renderDashboard() {
-  setPageHeader('Dashboard', 'Resumo financeiro e operacional');
+  setPageHeader('Operações', 'Resumo financeiro e operacional');
 
   const { start: monthStart, end: nextMonthStart } = getCurrentMonthRange();
 
@@ -268,10 +269,10 @@ export async function renderDashboard() {
         </div>
       </div>
 
-      <div class="card">
+      <div data-section="0" class="card">
         <div class="section-title">
           <div>
-            <h3>Financeiro Real</h3>
+            <h3>Caixa e contas</h3>
             <div class="muted">Saldos por conta financeira</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -290,7 +291,7 @@ export async function renderDashboard() {
         </div>
       </div>
 
-      <div class="card">
+      <div data-section="1" class="card">
         <div class="section-title"><div><h3>Resumo do mês</h3><div class="muted">Indicadores executivos mensais</div></div></div>
         <div class="dashboard-grid">
           <div class="card stat"><h4>Vendas totais do mês</h4><strong>${formatMoney(totalMonthRevenue)}</strong></div>
@@ -302,7 +303,7 @@ export async function renderDashboard() {
         </div>
       </div>
 
-      <div class="card">
+      <div data-section="2" class="card">
         <div class="section-title"><div><h3>Contas a Receber</h3><div class="muted">Resumo de recebimentos pendentes</div></div></div>
         <div class="dashboard-grid">
           <div class="card stat"><h4>Total por receber</h4><strong>${formatMoney(totalReceivables)}</strong></div>
@@ -314,7 +315,7 @@ export async function renderDashboard() {
         </div>
       </div>
 
-      <div class="card">
+      <div data-section="3" class="card">
         <div class="section-title"><div><h3>Operacional</h3><div class="muted">Estado produtivo actual</div></div></div>
         <div class="dashboard-grid">
           <div class="card stat"><h4>Frangos vivos</h4><strong>${formatNumber(data.total_birds_alive)}</strong></div>
@@ -328,7 +329,7 @@ export async function renderDashboard() {
         </div>
       </div>
 
-      <div class="card">
+      <div data-section="3" class="card">
         <h3>Stock por lote</h3>
         <div class="table-wrap"><table><thead><tr><th>Lote</th><th>Início</th><th>Entradas</th><th>Mortes</th><th>Vendas</th><th>Disponível</th></tr></thead>
         <tbody>${(stockData || []).map((row) => `<tr><td>${row.name}</td><td>${row.start_date || ''}</td><td>${formatNumber(row.birds_in)}</td><td>${formatNumber(row.birds_dead)}</td><td>${formatNumber(row.birds_sold)}</td><td><strong>${formatNumber(row.birds_available)}</strong></td></tr>`).join('') || '<tr><td colspan="6">Sem dados.</td></tr>'}</tbody></table></div>
@@ -336,6 +337,7 @@ export async function renderDashboard() {
     </div>
   `;
 
+  sections(dom.pageContent.firstElementChild,['Caixa e contas','Resumo mensal','Dívidas','Produção e stock']);
   document.querySelectorAll('[data-quick]').forEach((card) => {
     card.addEventListener('click', () => navTo(card.dataset.quick));
   });

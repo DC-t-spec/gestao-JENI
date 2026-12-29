@@ -47,7 +47,7 @@ async function loadUserProfile(user) {
   document.querySelector('#management-link')?.toggleAttribute('hidden', data?.role !== 'admin');
 
   if (userInfo) {
-    userInfo.textContent = `${data.email} · ${data.role}`;
+    userInfo.textContent = `${data.email || user.email || "Utilizador"} · ${data.role}`;
   }
 
   console.log('AUTH currentUser:', state.currentUser);
@@ -84,6 +84,7 @@ export async function handleLogin(event) {
     }
 
     await loadUserProfile(data.user);
+    if (state.profile?.role === 'admin') return window.location.assign('./gestao.html');
 
     if (authView) authView.hidden = true;
     if (appView) appView.hidden = false;

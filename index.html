@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="./assets/css/components.css" />
   <link rel="stylesheet" href="./assets/css/modules.css" />
 <link rel="stylesheet" href="./assets/css/jeni.css">
+  <link rel="stylesheet" href="./assets/css/workspace.css?v=1">
+  <script type="module" src="./assets/js/workspace.js"></script>
 </head>
 <body>
   <div id="auth-view" class="auth-container">
@@ -36,7 +38,7 @@
     <aside class="sidebar">
       <div class="brand" id="jeni-brand" title="Duplo clique: Gestão Geral da JENI">JENI</div>
       <nav class="sidebar-nav"><a id="management-link" hidden class="nav-link" href="./gestao.html">Gestão geral ↗</a>
-        <a href="#/dashboard" class="nav-link active" data-route="dashboard">Dashboard</a>
+        <a href="#/dashboard" class="nav-link active" data-route="dashboard">Operações</a>
         <a href="#/compras" class="nav-link" data-route="compras">Compras</a>
         <a href="#/entradas" class="nav-link" data-route="entradas">Entradas</a>
         <a href="#/vendas" class="nav-link" data-route="vendas">Vendas</a>
@@ -51,12 +53,12 @@
     </aside>
     <main class="main-content">
       <header class="topbar">
-        <div><h1 id="page-title">Dashboard</h1><p id="page-subtitle">Controlo da criação de frangos</p></div>
+        <div><h1 id="page-title">Operações</h1><p id="page-subtitle">Controlo da criação de frangos</p></div>
         <div class="topbar-actions"><span id="user-info"></span><button id="logout-btn" class="btn btn-secondary">Sair</button></div>
       </header>
       <section id="page-content"></section>
     </main>
   </div>
-  <script type="module" src="./assets/js/app.js?v=3"></script>
+  <script type="module" src="./assets/js/app.js?v=4"></script>
 </body>
 </html>

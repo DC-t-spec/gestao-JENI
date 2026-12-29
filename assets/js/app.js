@@ -1,4 +1,4 @@
-import { initAuth } from './core/auth.js?v=3';
+import { initAuth } from './core/auth.js?v=4';
 import { startRouter } from './router.js';
 import { supabase } from './core/supabase-client.js';
 import { canAccessAdmin } from './core/utils.js';

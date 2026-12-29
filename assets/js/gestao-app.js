@@ -1,7 +1,9 @@
+import {members} from './members.js';
+import {icon,escapeText,sections,reveal} from './workspace.js';
 import { supabase } from './core/supabase-client.js';
 import { validateFinancialAccountBalances } from './services/financial.service.js';
 
-import {culturePanel} from './cultura.js';
+import {culturePanel} from './cultura.js?v=2';
 const departments = {
   cultura: ['Cultura e eventos','Agenciamento, produção própria e serviços para terceiros'],
   direccao: ['Visão geral', 'Finanças, sócios e quotas da JENI'],
@@ -122,6 +124,7 @@ async function init() {
 async function renderDepartment(key) {
   if (!departments[key]) key = 'direccao';
   location.hash = key;
+  window.scrollTo(0,0);
   document.querySelector('#department-title').textContent = departments[key][0];
   document.querySelector('#department-subtitle').textContent = departments[key][1];
   document.querySelectorAll('[data-department]').forEach(b => b.classList.toggle('active', b.dataset.department === key));
@@ -139,22 +142,33 @@ async function renderDepartment(key) {
   return renderRecords(key);
 }
 
+async function quotaHistory(){
+  const rows=[];
+  for(let start=0;;start+=500){
+    const {data,error}=await supabase.from('partner_dues').select('id,partner_name,due_month,payment_date,amount')
+      .order('payment_date',{ascending:false}).order('id').range(start,start+499);
+    if(error)return {error};
+    rows.push(...data);
+    if(data.length<500)return {data:rows};
+  }
+}
+
 async function renderDirection() {
-  const [{data:s,error},{data:partners},{data:dues},{data:finance,error:financeError},poultry,{data:allDues,error:duesError},{data:projects,error:projectsError}] = await Promise.all([
+  const [{data:s,error},{data:partners,error:partnerError},{data:dues,error:historyError},{data:finance,error:financeError},poultry,{data:projects,error:projectsError}] = await Promise.all([
     supabase.from('management_dashboard').select('*').single(),
     supabase.from('partners').select('*').order('full_name'),
-    supabase.from('partner_dues').select('*').order('payment_date',{ascending:false}).limit(12),
+    quotaHistory(),
     supabase.from('finance_summary').select('*').single(),
     getPoultrySnapshot(),
-    supabase.from('partner_dues').select('payment_date,amount'),
     supabase.from('company_projects').select('received_date,income_amount'),
   ]);
-  if(error||financeError||duesError||projectsError) return showError(error||financeError||duesError||projectsError);
+  if(error||financeError||projectsError) return showError(error||financeError||projectsError);
+  if(partnerError||historyError)return showError(partnerError||historyError);
   const systemBalance=Number(finance.total_balance||0)+poultry.availableBalance
     +Number(s.partner_dues_income||0)+Number(s.project_income||0);
   const systemReceivable=Number(finance.total_receivable||0)+poultry.chickenReceivable+poultry.eggReceivable;
   const inMonth=date=>date>=poultry.range.start&&date<=poultry.range.end;
-  const monthlyDues=sumRows((allDues||[]).filter(due=>inMonth(due.payment_date)),'amount');
+  const monthlyDues=sumRows((dues||[]).filter(due=>inMonth(due.payment_date)),'amount');
   const monthlyProjects=sumRows((projects||[]).filter(project=>inMonth(project.received_date)),'income_amount');
   const monthlyIncome=Number(finance.month_income||0)+poultry.periodChickenRevenue+poultry.periodEggRevenue
     +monthlyDues+monthlyProjects;
@@ -166,13 +180,18 @@ async function renderDirection() {
   const totalReceived=Number(s.institutional_income||0)+chickenReceived+eggsReceived
     +Number(s.project_income||0)+Number(s.partner_dues_income||0);
   content.innerHTML=`<div class="grid gap-14">
-    <div class="hero"><div>Saldo geral do sistema<strong>${money(systemBalance)}</strong>Quotas pagas · ${money(s.partner_dues_income)}</div>
-    <button class="btn" id="open-culture">Cultura e eventos →</button></div>
-    <div class="dashboard-grid">
-      ${stat('Quotas do mês',money(monthlyDues))}${stat('Receitas do mês',money(monthlyIncome))}
-      ${stat('Despesas do mês',money(monthlyExpenses))}${stat('Resultado do mês',money(monthlyIncome-monthlyExpenses))}
-      ${stat('Total por receber',money(systemReceivable))}${stat('Total a pagar',money(finance.total_payable))}
+    <div class="overview">
+      <div class="balance"><div>${icon('Wallet')} Saldo geral</div><strong>${money(systemBalance)}</strong>
+      <button id="open-finance">Abrir financeiro ${icon('ArrowUpRight')}</button></div>
+      ${stat('Receitas do mês',money(monthlyIncome))}${stat('Despesas do mês',money(monthlyExpenses))}${stat('Resultado do mês',money(monthlyIncome-monthlyExpenses))}
     </div>
+    <div class="shortcuts"><button id="open-culture">${icon('Mic')} Cultura e eventos ${icon('ArrowUpRight')}</button>
+      <button data-jump="finance-transfer-form">${icon('ArrowLeftRight')} Transferir</button>
+      <button data-jump="finance-transaction-form">${icon('Plus')} Movimento</button>
+      <button id="open-agenda">${icon('Calendar')} Agenda</button></div>
+    <div class="member-grid"></div>
+    <details class="analysis"><summary>${icon('ChartColumn')} Resumo financeiro e operacional ${icon('ChevronDown')}</summary>
+    <div class="dashboard-grid">${stat('Quotas acumuladas',money(s.partner_dues_income))}${stat('Quotas do mês',money(monthlyDues))}${stat('Total por receber',money(systemReceivable))}${stat('Total a pagar',money(finance.total_payable))}</div>
     <div class="card"><h3>Resumo por actividade</h3>${simpleTable(['Área','Receita registada','Recebido','Por receber'],[
       ['Institucional',money(s.institutional_income),money(s.institutional_income),money(finance.total_receivable)],
       ['Frangos',money(poultry.chickenRevenue),money(chickenReceived),money(poultry.chickenReceivable)],
@@ -188,28 +207,29 @@ async function renderDirection() {
       ['Saldo disponível da avicultura',money(poultry.availableBalance)],
       ['Saldo institucional',money(finance.total_balance)],
     ])}</div>
-    <div class="split">
+    </details>
+    <dialog id="member-dialog"><button class="close" aria-label="Fechar">${icon('X')}</button>
       <div class="card"><h3>Novo sócio</h3><form id="partner-form" class="form-grid">
         <input name="full_name" placeholder="Nome completo" required><input type="email" name="email" placeholder="Email">
         <input name="phone" placeholder="Telefone"><input type="number" name="monthly_due" min="0" step="0.01" value="100" required>
         <input type="date" name="joined_at"><textarea name="notes" placeholder="Observações"></textarea>
         <button class="btn btn-primary">Guardar sócio</button></form><div id="partner-feedback"></div></div>
       <div class="card"><h3>Registar quota</h3><form id="direction-due-form" class="form-grid">
-        <select name="partner_name" required><option value="">Seleccionar sócio</option>${(partners||[]).filter(p=>p.is_active).map(p=>`<option value="${p.full_name}">${p.full_name}</option>`).join('')}</select>
+        <select name="partner_name" required><option value="">Seleccionar sócio</option>${(partners||[]).filter(p=>p.is_active).map(p=>`<option value="${escapeText(p.full_name)}">${escapeText(p.full_name)}</option>`).join('')}</select>
         <input type="month" name="due_month" required><input type="date" name="payment_date" required>
         <input type="number" name="amount" min="0" step="0.01" value="100" required><button class="btn btn-primary">Guardar quota</button>
       </form><div id="direction-due-feedback"></div></div>
-    </div>
-    <div class="split">
-      <div class="card"><h3>Sócios</h3>${actionTable(['Nome','Contacto','Quota mensal','Estado','Acções'],(partners||[]).map(p=>[
-        p.full_name,p.email||p.phone||'-',money(p.monthly_due),p.is_active?'Activo':'Inactivo',
-        actions('partners',p.id,true)
-      ]))}</div>
-      <div class="card"><h3>Últimas quotas</h3>${simpleTable(['Mês','Sócio','Valor'],(dues||[]).map(d=>[d.due_month,d.partner_name,money(d.amount)]))}</div>
-    </div></div>`;
-  document.querySelector('#partner-form').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const{error}=await supabase.from('partners').insert({full_name:fd.get('full_name'),email:fd.get('email')||null,phone:fd.get('phone')||null,monthly_due:Number(fd.get('monthly_due')),joined_at:fd.get('joined_at')||null,notes:fd.get('notes')||null,created_by:profile.id});if(error)return feedback(error.message,'partner-feedback');await renderDirection();});
+    </dialog></div>`;
+  members(content.querySelector('.member-grid'),partners||[],dues||[],money,actions);
+  document.querySelector('#open-finance').onclick=()=>renderDepartment('financeiro');
+  document.querySelector('#open-agenda').onclick=()=>renderDepartment('tarefas');
+  content.querySelectorAll('[data-jump]').forEach(b=>b.onclick=async()=>{
+    await renderDepartment('financeiro');
+    reveal(document.getElementById(b.dataset.jump));
+  });
+  document.querySelector('#partner-form').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const{error}=await supabase.from('partners').insert({full_name:fd.get('full_name'),email:fd.get('email')||null,phone:fd.get('phone')||null,monthly_due:Number(fd.get('monthly_due')),joined_at:fd.get('joined_at')||null,notes:fd.get('notes')||null,created_by:profile.id});if(error){document.querySelector('#partner-form button').disabled=false;document.querySelector('#partner-feedback').textContent=error.message;return;}await renderDirection();});
   document.querySelector('#open-culture').onclick=()=>renderDepartment('cultura');
-  document.querySelector('#direction-due-form').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const{error}=await supabase.from('partner_dues').insert({partner_name:fd.get('partner_name'),due_month:`${fd.get('due_month')}-01`,payment_date:fd.get('payment_date'),amount:Number(fd.get('amount')),created_by:profile.id});if(error)return feedback(error.message,'direction-due-feedback');await renderDirection();});
+  document.querySelector('#direction-due-form').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const{error}=await supabase.from('partner_dues').insert({partner_name:fd.get('partner_name'),due_month:`${fd.get('due_month')}-01`,payment_date:fd.get('payment_date'),amount:Number(fd.get('amount')),created_by:profile.id});if(error){document.querySelector('#direction-due-form button').disabled=false;document.querySelector('#direction-due-feedback').textContent=error.message;return;}await renderDirection();});
   bindActions(renderDirection);
 }
 
@@ -269,7 +289,7 @@ async function renderFinance() {
     <div class="dashboard-grid">${stat('Saldo geral',money(consolidatedBalance))}${stat('Receitas do mês',money(consolidatedIncome))}
       ${stat('Despesas do mês',money(consolidatedExpenses))}${stat('Resultado do mês',money(consolidatedIncome-consolidatedExpenses))}
       ${stat('A receber',money(consolidatedReceivable))}${stat('A pagar',money(s.total_payable))}</div>
-    <div class="card"><h3>Receitas e recebimentos por actividade</h3>${simpleTable(['Origem','Receita do mês','Recebido no mês','Por receber'],[
+    <div data-section="0" class="card"><h3>Receitas e recebimentos por actividade</h3>${simpleTable(['Origem','Receita do mês','Recebido no mês','Por receber'],[
       ['Institucional',money(s.month_income),money(s.month_income),money(s.total_receivable)],
       ['Frangos',money(poultry.periodChickenRevenue),money(poultry.periodChickenReceived),money(poultry.chickenReceivable)],
       ['Ovos',money(poultry.periodEggRevenue),money(poultry.periodEggReceived),money(poultry.eggReceivable)],
@@ -277,7 +297,7 @@ async function renderFinance() {
       ['Quotas',money(monthlyDues),money(monthlyDues),money(0)],
       ['Total',money(consolidatedIncome),money(receivedThisMonth),money(consolidatedReceivable)],
     ])}</div>
-    <div class="split">
+    <div data-section="0" class="split">
       <div class="card"><h3>Despesas do mês</h3>${simpleTable(['Origem','Valor'],[
         ['Institucional',money(s.month_expenses)],['Avicultura',money(poultry.periodPurchases)],['Total',money(consolidatedExpenses)],
       ])}</div>
@@ -287,14 +307,14 @@ async function renderFinance() {
         ['Orçamento disponível',money(s.available_budget)],['Adiantamentos pendentes',money(s.pending_advances)],
       ])}</div>
     </div>
-    <div class="card"><h3>Caixa e contas bancárias</h3><form id="finance-account-form" class="form-grid">
+    <div data-section="1" class="card"><h3>Caixa e contas bancárias</h3><form id="finance-account-form" class="form-grid">
       <input name="account_name" placeholder="Nome da conta ou caixa" required><select name="account_type"><option value="cash">Caixa</option><option value="bank">Conta bancária</option><option value="mobile_money">Carteira móvel</option><option value="other">Outra</option></select>
       <input name="institution_name" placeholder="Banco/instituição"><input name="account_reference" placeholder="Número ou referência">
       <input type="number" name="opening_balance" step="0.01" placeholder="Saldo inicial"><input name="currency" value="MZN" placeholder="Moeda">
       <button class="btn btn-primary">Criar conta</button></form><div id="finance-account-feedback"></div>
       ${actionTable(['Conta','Tipo','Instituição','Saldo','Estado','Acções'],(accounts||[]).map(a=>[a.account_name,a.account_type,a.institution_name||'-',money(a.current_balance),a.is_active?'Activa':'Inactiva',actions('finance_accounts',a.id,true)]))}
       <h4>Contas e carteiras da avicultura</h4>${simpleTable(['Conta','Tipo','Saldo'],poultry.accounts.map(a=>[a.name||'-',a.type||'-',money(a.current_balance)]))}</div>
-    <div class="card"><h3>Novo movimento financeiro</h3><form id="finance-transaction-form" class="form-grid">
+    <div data-section="2" class="card"><h3>Novo movimento financeiro</h3><form id="finance-transaction-form" class="form-grid">
       <input type="date" name="transaction_date" required><select name="direction"><option value="income">Receita</option><option value="expense">Despesa</option></select>
       <input name="category" placeholder="Categoria: salário, transporte, honorário…" required><select name="department">${depts}</select>
       <input name="description" placeholder="Descrição" required><input type="number" name="amount" min="0.01" step="0.01" placeholder="Valor" required>
@@ -303,7 +323,7 @@ async function renderFinance() {
       <select name="recurrence"><option value="none">Não recorrente</option><option value="monthly">Mensal</option><option value="weekly">Semanal</option><option value="yearly">Anual</option></select>
       <input type="url" name="document_url" placeholder="Factura, recibo ou comprovativo"><textarea name="notes" placeholder="Observações"></textarea>
       <button class="btn btn-primary">Guardar movimento</button></form><div id="finance-transaction-feedback"></div></div>
-    <div class="split">
+    <div data-section="3" class="split">
       <div class="card"><h3>Conta a pagar ou receber</h3><form id="finance-obligation-form" class="form-grid">
         <select name="obligation_type"><option value="payable">Conta a pagar</option><option value="receivable">Conta a receber</option></select><input name="entity_name" placeholder="Fornecedor, cliente ou colaborador" required>
         <input name="description" placeholder="Descrição" required><input type="number" name="total_amount" min="0.01" step="0.01" placeholder="Valor total" required>
@@ -317,7 +337,7 @@ async function renderFinance() {
         <input type="url" name="document_url" placeholder="Recibo/comprovativo"><textarea name="notes" placeholder="Observações"></textarea>
         <button class="btn btn-primary">Registar pagamento</button></form><div id="finance-payment-feedback"></div></div>
     </div>
-    <div class="split">
+    <div data-section="4" class="split">
       <div class="card"><h3>Orçamento</h3><form id="finance-budget-form" class="form-grid">
         <input name="title" placeholder="Nome do orçamento" required><select name="department">${depts}</select><select name="project_id"><option value="">Sem projecto</option>${projectOpts}</select>
         <input type="date" name="period_start" required><input type="date" name="period_end" required><input type="number" name="budget_amount" min="0" step="0.01" placeholder="Valor orçamentado" required>
@@ -328,25 +348,26 @@ async function renderFinance() {
         <input type="number" name="fee_amount" min="0" step="0.01" placeholder="Taxa"><input type="url" name="document_url" placeholder="Comprovativo">
         <textarea name="notes" placeholder="Observações"></textarea><button class="btn btn-primary">Transferir</button></form><div id="finance-transfer-feedback"></div></div>
     </div>
-    <div class="card"><h3>Adiantamento ou reembolso</h3><form id="finance-advance-form" class="form-grid">
+    <div data-section="4" class="card"><h3>Adiantamento ou reembolso</h3><form id="finance-advance-form" class="form-grid">
       <select name="advance_type"><option value="advance">Adiantamento</option><option value="reimbursement">Reembolso</option></select><input name="beneficiary_name" placeholder="Beneficiário" required>
       <input type="date" name="request_date" required><input type="date" name="settlement_due_date"><input type="number" name="amount" min="0.01" step="0.01" placeholder="Valor" required>
       <select name="department">${depts}</select><select name="project_id"><option value="">Sem projecto</option>${projectOpts}</select>
       <select name="status"><option value="requested">Solicitado</option><option value="approved">Aprovado</option><option value="paid">Pago</option><option value="settled">Justificado/regularizado</option><option value="rejected">Rejeitado</option></select>
       <input type="url" name="document_url" placeholder="Documento/comprovativo"><textarea name="purpose" placeholder="Finalidade" required></textarea>
       <button class="btn btn-primary">Guardar</button></form><div id="finance-advance-feedback"></div></div>
-    <div class="card"><h3>Contas a pagar e receber</h3>${actionTable(['Vencimento','Tipo','Entidade','Descrição','Total','Pago','Saldo','Estado','Acções'],(obligations||[]).map(o=>[o.due_date,o.obligation_type==='payable'?'A pagar':'A receber',o.entity_name,o.description,money(o.total_amount),money(o.paid_amount),money(Number(o.total_amount)-Number(o.paid_amount)),o.status,actions('finance_obligations',o.id)]))}</div>
-    <div class="card"><h3>Vendas da avicultura por receber</h3>${simpleTable(['Origem','Data','Cliente','Valor em falta'],[
+    <div data-section="3" class="card"><h3>Contas a pagar e receber</h3>${actionTable(['Vencimento','Tipo','Entidade','Descrição','Total','Pago','Saldo','Estado','Acções'],(obligations||[]).map(o=>[o.due_date,o.obligation_type==='payable'?'A pagar':'A receber',o.entity_name,o.description,money(o.total_amount),money(o.paid_amount),money(Number(o.total_amount)-Number(o.paid_amount)),o.status,actions('finance_obligations',o.id)]))}</div>
+    <div data-section="3" class="card"><h3>Vendas da avicultura por receber</h3>${simpleTable(['Origem','Data','Cliente','Valor em falta'],[
       ...poultry.pendingChickenSales.map(sale=>['Frangos',sale.sale_date,sale.customer_name||'-',money(sale.amount_due)]),
       ...poultry.pendingEggSales.map(sale=>['Ovos',sale.sale_date,sale.customer_name||'-',money(sale.total_amount)]),
     ])}</div>
-    <div class="card"><h3>Movimentos recentes</h3>${actionTable(['Data','Tipo','Categoria','Descrição','Departamento','Valor','Aprovação','Acções'],(transactions||[]).map(t=>[t.transaction_date,t.direction==='income'?'Receita':'Despesa',t.category,t.description,t.department||'-',money(t.amount),t.approval_status||'approved',actions('institutional_transactions',t.id)]))}</div>
-    <div class="card"><h3>Movimentos financeiros da avicultura</h3>${simpleTable(['Data','Tipo','Descrição','Conta','Valor'],poultry.transactions.map(t=>[
+    <div data-section="2" class="card"><h3>Movimentos recentes</h3>${actionTable(['Data','Tipo','Categoria','Descrição','Departamento','Valor','Aprovação','Acções'],(transactions||[]).map(t=>[t.transaction_date,t.direction==='income'?'Receita':'Despesa',t.category,t.description,t.department||'-',money(t.amount),t.approval_status||'approved',actions('institutional_transactions',t.id)]))}</div>
+    <div data-section="2" class="card"><h3>Movimentos financeiros da avicultura</h3>${simpleTable(['Data','Tipo','Descrição','Conta','Valor'],poultry.transactions.map(t=>[
       t.transaction_date,t.direction==='in'?'Entrada':'Saída',t.description||'-',poultry.accounts.find(account=>account.id===t.account_id)?.name||'-',money(t.amount),
     ]))}</div>
-    <div class="card"><h3>Execução orçamental</h3>${simpleTable(['Orçamento','Departamento','Período','Orçamentado','Executado','Disponível'],(budgets||[]).map(b=>[b.title,b.department||'-',b.period_start+' a '+b.period_end,money(b.budget_amount),money(b.spent_amount),money(Number(b.budget_amount)-Number(b.spent_amount))]))}</div>
-    <div class="card"><h3>Transferências e adiantamentos</h3>${actionTable(['Data','Registo','Responsável/Origem','Valor','Estado/Destino','Acções'],[...(transfers||[]).map(t=>[t.transfer_date,'Transferência',t.from_account_name||'-',money(t.amount),t.to_account_name||'-',actions('finance_transfers',t.id)]),...(advances||[]).map(a=>[a.request_date,a.advance_type==='advance'?'Adiantamento':'Reembolso',a.beneficiary_name,money(a.amount),a.status,actions('finance_advances',a.id)])])}</div>
+    <div data-section="4" class="card"><h3>Execução orçamental</h3>${simpleTable(['Orçamento','Departamento','Período','Orçamentado','Executado','Disponível'],(budgets||[]).map(b=>[b.title,b.department||'-',b.period_start+' a '+b.period_end,money(b.budget_amount),money(b.spent_amount),money(Number(b.budget_amount)-Number(b.spent_amount))]))}</div>
+    <div data-section="4" class="card"><h3>Transferências e adiantamentos</h3>${actionTable(['Data','Registo','Responsável/Origem','Valor','Estado/Destino','Acções'],[...(transfers||[]).map(t=>[t.transfer_date,'Transferência',t.from_account_name||'-',money(t.amount),t.to_account_name||'-',actions('finance_transfers',t.id)]),...(advances||[]).map(a=>[a.request_date,a.advance_type==='advance'?'Adiantamento':'Reembolso',a.beneficiary_name,money(a.amount),a.status,actions('finance_advances',a.id)])])}</div>
   </div>`;
+  sections(content.firstElementChild,['Resumo','Caixa e contas','Movimentos','Pagamentos','Orçamentos e transferências']);
   const insertForm=(selector,table,make,id)=>document.querySelector(selector).addEventListener('submit',async e=>{e.preventDefault();const{error}=await supabase.from(table).insert(make(new FormData(e.currentTarget)));if(error)return feedback(error.message,id);await renderFinance();});
   insertForm('#finance-account-form','finance_accounts',fd=>({account_name:fd.get('account_name'),account_type:fd.get('account_type'),institution_name:fd.get('institution_name')||null,account_reference:fd.get('account_reference')||null,opening_balance:Number(fd.get('opening_balance')||0),currency:fd.get('currency')||'MZN',created_by:profile.id}),'finance-account-feedback');
   insertForm('#finance-transaction-form','institutional_transactions',fd=>({transaction_date:fd.get('transaction_date'),direction:fd.get('direction'),category:fd.get('category'),department:fd.get('department'),description:fd.get('description'),amount:Number(fd.get('amount')),account_id:fd.get('account_id'),payment_method:fd.get('payment_method'),project_id:fd.get('project_id')||null,approval_status:fd.get('approval_status'),approved_by:fd.get('approval_status')==='approved'?profile.id:null,approved_at:fd.get('approval_status')==='approved'?new Date().toISOString():null,recurrence:fd.get('recurrence'),document_url:fd.get('document_url')||null,notes:fd.get('notes')||null,created_by:profile.id}),'finance-transaction-feedback');
@@ -817,7 +838,7 @@ async function renderGeneralReport(filters={period:'monthly'}) {
 }
 
 const money=v=>`${Number(v||0).toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2})} MZN`;
-const stat=(label,value)=>`<div class="card stat"><h4>${label}</h4><strong>${value}</strong></div>`;
+const stat=(label,value)=>`<div class="card stat"><h4>${label}</h4><strong>${value??0}</strong></div>`;
 const simpleTable=(headers,rows)=>`<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${headers.length}">Sem registos.</td></tr>`}</tbody></table></div>`;
 const actionTable=simpleTable;
 const actions=(table,id,canToggle=false)=>`<div style="display:flex;gap:6px;white-space:nowrap"><button class="btn btn-secondary" data-edit-table="${table}" data-id="${id}">Editar</button>${canToggle?`<button class="btn btn-secondary" data-toggle-table="${table}" data-id="${id}">Alterar estado</button>`:''}<button class="btn btn-secondary" data-delete-table="${table}" data-id="${id}">Eliminar</button></div>`;

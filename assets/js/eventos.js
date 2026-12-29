@@ -1,3 +1,4 @@
+import {reveal} from './workspace.js';
 import {supabase} from './core/supabase-client.js';
 
 const mt = n => (n/100).toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2})+' MT';
@@ -118,7 +119,7 @@ export async function events(root,transactions,refresh,go){
     list.append(card);
     card.querySelector('.settle').onclick=async()=>{
       await go('financeiro');
-      document.querySelector('#finance-payment-form')?.closest('.card').scrollIntoView();
+      reveal(document.querySelector('#finance-payment-form'));
     };
     card.querySelector('.debt').onclick=()=>{
       const form=open('Conta pendente',field('Cliente ou fornecedor','entity','text','pattern="[^<>]+"')+

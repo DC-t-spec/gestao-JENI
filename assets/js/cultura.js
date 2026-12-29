@@ -1,4 +1,5 @@
-import {events} from './eventos.js';
+import {reveal} from './workspace.js';
+import {events} from './eventos.js?v=2';
 import {supabase} from './core/supabase-client.js';
 
 const sources = ['Comissões','Cachês','Bilheteira','Patrocínios','Prestação de serviços'];
@@ -61,7 +62,7 @@ export async function culturePanel(content, go) {
       const box=document.createElement('div');
       box.innerHTML=`<label>Modalidade<select>${options(modes)}</select></label>
         <label>Fonte da receita<select>${options(sources)}</select></label>`;
-      field.before(box);
+      (field.closest('label')||field).before(box);
       const [mode,source]=box.querySelectorAll('select');
       function update(){
         const isIncome=form.elements.direction.value==='income';
@@ -73,10 +74,10 @@ export async function culturePanel(content, go) {
       form.elements.direction.onchange=update;
       update();
       if(!form.elements.account_id.options[1]){
-        form.closest('.card').insertAdjacentHTML('afterbegin','<p>Cria primeiro uma conta no quadro Caixa e contas bancárias.</p>');
+        form.insertAdjacentHTML('afterbegin','<p>Cria primeiro uma conta no quadro Caixa e contas bancárias.</p>');
       }
     }
-    form.closest('.card').scrollIntoView({block:'start'});
+    reveal(form);
   });
   const panel=content.querySelector('#event-panel');
   try {
