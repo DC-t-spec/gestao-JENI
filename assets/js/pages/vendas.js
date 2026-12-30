@@ -121,7 +121,7 @@ export async function renderSales() {
 
           <div class="field">
             <label>Conta de entrada</label>
-            <select name="financial_account_id">
+            <select name="financial_account_id" required>
               ${buildFinancialAccountOptions(accounts, { placeholder: 'Selecionar conta financeira' })}
             </select>
           </div>
@@ -232,6 +232,8 @@ export async function renderSales() {
     const total = Number((subtotal + vatAmount).toFixed(2));
 
     const amountPaid = Number(amountPaidField.value || 0);
+    form.elements.financial_account_id.required=amountPaid>0;
+    form.elements.financial_account_id.disabled=amountPaid<=0;
 
     if (paymentStatus === 'paid') {
       dueDateField.disabled = true;
@@ -286,6 +288,7 @@ export async function renderSales() {
     const vatAmount = applyVat ? Number(((subtotal * vatRate) / 100).toFixed(2)) : 0;
     const totalAmount = Number((subtotal + vatAmount).toFixed(2));
 
+    const feedback = document.querySelector('#sales-feedback');
     const paymentStatus = String(fd.get('payment_status'));
     const amountPaid = Number(fd.get('amount_paid') || 0);
 
@@ -321,7 +324,7 @@ export async function renderSales() {
       vat_rate: vatRate,
       payment_method: selectedPaymentMethod,
       payment_status: normalizedPaymentStatus,
-      amount_paid: amountPaid,
+      amount_paid: amountPaid,account_id:amountPaid>0?fd.get('financial_account_id'):null,
       amount_due: amountDue,
       due_date: fd.get('due_date') || null,
       customer_contact: String(fd.get('customer_contact') || '').trim() || null,
@@ -331,43 +334,11 @@ export async function renderSales() {
     };
 
     const { data: insertedSale, error } = await supabase.from('sales').insert(payload).select('*').single();
-    const feedback = document.querySelector('#sales-feedback');
+
 
     if (error) {
       console.error('Erro ao guardar venda:', error);
       return showFeedback(feedback, `${error.message} ${error.details || ''}`, 'error');
-    }
-
-    let financialAccountId = fd.get('financial_account_id') || null;
-    if (selectedPaymentMethod && !financialAccountId) {
-      const accountByMethod = findAccountByPaymentMethod(accounts, selectedPaymentMethod);
-      financialAccountId = accountByMethod?.id || null;
-    }
-
-    if (selectedPaymentMethod && Number(amountPaid) > 0 && !financialAccountId) {
-      return showFeedback(
-        feedback,
-        'Não existe conta financeira ativa para o método de pagamento selecionado.',
-        'error'
-      );
-    }
-
-    if (financialAccountId && Number(amountPaid) > 0 && insertedSale) {
-      try {
-        await createFinancialTransaction({
-          account_id: financialAccountId,
-          transaction_date: fd.get('sale_date'),
-          direction: 'in',
-          transaction_type: 'sale_payment',
-          amount: amountPaid,
-          reference_type: 'sale',
-          reference_id: insertedSale.id,
-          description: `Recebimento de venda - ${payload.customer_name}`,
-          notes: payload.notes || null,
-        });
-      } catch (transactionError) {
-        console.error('Erro ao criar movimento financeiro da venda:', transactionError);
-      }
     }
 
     showFeedback(feedback, 'Venda registada com sucesso.', 'success');
@@ -442,7 +413,7 @@ async function openRegisterPaymentModal(saleId) {
 
           <div class="field">
             <label>Conta de entrada</label>
-            <select name="financial_account_id">
+            <select name="financial_account_id" required>
               ${buildFinancialAccountOptions(accounts, { placeholder: 'Selecionar conta financeira' })}
             </select>
           </div>
@@ -496,41 +467,13 @@ async function openRegisterPaymentModal(saleId) {
       }
 
       const paymentRecord = await createSalePayment({
-        saleId: fd.get('sale_id'),
+        accountId:fd.get('financial_account_id'),saleId: fd.get('sale_id'),
         paymentDate: fd.get('payment_date'),
         amountPaid: fd.get('amount_paid'),
         paymentMethod: selectedPaymentMethod,
         notes: fd.get('notes'),
       });
 
-
-      let selectedAccountId = fd.get('financial_account_id') || null;
-      if (selectedPaymentMethod && !selectedAccountId) {
-        const accountByMethod = findAccountByPaymentMethod(accounts, selectedPaymentMethod);
-        selectedAccountId = accountByMethod?.id || null;
-      }
-
-      if (!selectedAccountId) {
-        throw new Error('Não existe conta financeira ativa para o método de pagamento selecionado.');
-      }
-
-      if (selectedAccountId && paymentRecord) {
-        try {
-          await createFinancialTransaction({
-            account_id: selectedAccountId,
-            transaction_date: fd.get('payment_date'),
-            direction: 'in',
-            transaction_type: 'sale_payment',
-            amount: fd.get('amount_paid'),
-            reference_type: 'sale_payment',
-            reference_id: paymentRecord.id,
-            description: `Pagamento parcial de venda - ${sale.customer_name || ''}`.trim(),
-            notes: fd.get('notes') || null,
-          });
-        } catch (transactionError) {
-          console.error('Erro ao criar movimento financeiro do pagamento parcial:', transactionError);
-        }
-      }
 
       showFeedback(feedback, 'Pagamento registado com sucesso.', 'success');
 

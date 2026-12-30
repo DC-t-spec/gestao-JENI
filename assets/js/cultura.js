@@ -1,5 +1,5 @@
 import {reveal} from './workspace.js';
-import {events} from './eventos.js?v=2';
+import {events} from './eventos.js?v=3';
 import {supabase} from './core/supabase-client.js';
 
 const sources = ['Comissões','Cachês','Bilheteira','Patrocínios','Prestação de serviços'];

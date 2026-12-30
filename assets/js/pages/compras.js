@@ -88,7 +88,7 @@ export async function renderPurchases() {
 
           <div class="field">
             <label>Conta de saída</label>
-            <select name="financial_account_id">
+            <select name="financial_account_id" required>
               ${buildFinancialAccountOptions(accounts, { placeholder: 'Selecionar conta financeira' })}
             </select>
           </div>
@@ -160,7 +160,7 @@ export async function renderPurchases() {
     console.log('batch_id selecionado:', fd.get('batch_id'));
 
     const payload = {
-      purchase_date: fd.get('purchase_date'),
+      purchase_date: fd.get('purchase_date'), account_id:fd.get('financial_account_id'),
       batch_id: fd.get('batch_id') || null,
       item_name: String(fd.get('item_name')).trim(),
       category: String(fd.get('category')).trim(),
@@ -183,40 +183,6 @@ export async function renderPurchases() {
       return showFeedback(feedback, error.message, 'error');
     }
 
-
-    const selectedPaymentMethod = fd.get('payment_method') || null;
-    let financialAccountId = fd.get('financial_account_id') || null;
-
-    if (selectedPaymentMethod && !financialAccountId) {
-      const accountByMethod = findAccountByPaymentMethod(accounts, selectedPaymentMethod);
-      financialAccountId = accountByMethod?.id || null;
-    }
-
-    if (selectedPaymentMethod && !financialAccountId) {
-      return showFeedback(
-        feedback,
-        'Não existe conta financeira ativa para o método de pagamento selecionado.',
-        'error'
-      );
-    }
-
-    if (financialAccountId && insertedPurchase) {
-      try {
-        await createFinancialTransaction({
-          account_id: financialAccountId,
-          transaction_date: fd.get('purchase_date'),
-          direction: 'out',
-          transaction_type: 'purchase_payment',
-          amount: payload.total_amount,
-          reference_type: 'purchase',
-          reference_id: insertedPurchase.id,
-          description: `Pagamento de compra - ${payload.item_name}`,
-          notes: payload.notes || null,
-        });
-      } catch (transactionError) {
-        console.error('Erro ao criar movimento financeiro da compra:', transactionError);
-      }
-    }
 
     showFeedback(feedback, 'Compra registada com sucesso.', 'success');
     event.currentTarget.reset();

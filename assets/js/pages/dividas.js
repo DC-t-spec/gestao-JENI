@@ -1,3 +1,4 @@
+import {accountField,conditionalAccount} from '../accounts.js';
 import { supabase } from '../core/supabase-client.js';
 import { canAccessAdmin, formatMoney, formatNumber, getCurrentUserId } from '../core/utils.js';
 import { setPageHeader, showFeedback } from '../ui/ui.js';
@@ -53,7 +54,7 @@ export async function renderDebts() {
 
       <div class="card">
         <h3>Anotar dívida</h3>
-        <form id="debt-form" class="form-grid">
+        <form id="debt-form" class="form-grid">${await accountField("Conta do valor já pago",false)}
           <div class="field"><label>Tipo de dívida</label><select name="obligation_type"><option value="receivable">Devem à JENI — a receber</option><option value="payable">JENI deve — a pagar</option></select></div>
           <div class="field"><label>Pessoa ou empresa</label><input name="entity_name" required placeholder="Nome do cliente, fornecedor ou credor"></div>
           <div class="field"><label>Descrição</label><input name="description" required placeholder="Motivo da dívida"></div>
@@ -80,6 +81,8 @@ export async function renderDebts() {
     </div>
   `;
 
+  const debtForm=document.querySelector('#debt-form');
+  conditionalAccount(debtForm,()=>Number(debtForm.elements.paid_amount.value)>0);
   document.querySelector('#debt-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const fd = new FormData(event.currentTarget);
@@ -97,7 +100,7 @@ export async function renderDebts() {
       entity_name: String(fd.get('entity_name') || '').trim(),
       description: String(fd.get('description') || '').trim(),
       total_amount: totalAmount,
-      paid_amount: paidAmount,
+      paid_amount: paidAmount,initial_account_id:fd.get("account_id")||null,
       issue_date: fd.get('issue_date'),
       due_date: fd.get('due_date'),
       department: DEBT_DEPARTMENT,
@@ -115,7 +118,7 @@ export async function renderDebts() {
   });
 }
 
-function openDebtPaymentModal(debt) {
+async function openDebtPaymentModal(debt) {
   if (!debt) return;
   document.querySelector('#debt-payment-modal')?.remove();
 
@@ -128,7 +131,7 @@ function openDebtPaymentModal(debt) {
       <div class="modal-card__header"><h3>Registar pagamento da dívida</h3><button type="button" class="btn btn-secondary" data-close-debt-payment>Fechar</button></div>
       <div class="modal-card__body">
         <div class="toolbar"><span class="badge">${debt.entity_name}</span><span class="badge">Em falta: <strong style="margin-left:6px;">${formatMoney(remaining)}</strong></span></div>
-        <form id="debt-payment-form" class="form-grid">
+        <form id="debt-payment-form" class="form-grid">${await accountField("Conta")}
           <div class="field"><label>Valor do pagamento</label><input type="number" name="amount" min="0.01" max="${remaining}" step="0.01" required></div>
           <div class="field"><label>Data do pagamento</label><input type="date" name="payment_date" value="${today()}" required></div>
           <div class="field"><label>Forma de pagamento</label><select name="payment_method"><option value="cash">Dinheiro</option><option value="mpesa">M-Pesa</option><option value="emola">e-Mola</option><option value="bank_transfer">Transferência</option></select></div>
@@ -152,21 +155,11 @@ function openDebtPaymentModal(debt) {
     const amount = Number(fd.get('amount') || 0);
     if (amount <= 0 || amount > remaining) return showFeedback(feedback, 'O pagamento deve ser superior a zero e não pode ultrapassar a dívida.', 'error');
 
-    const { error: paymentError } = await supabase.from('finance_payments').insert({
-      obligation_id: debt.id,
-      payment_date: fd.get('payment_date'),
-      amount,
-      payment_method: fd.get('payment_method'),
-      notes: fd.get('notes') || null,
-      created_by: getCurrentUserId(),
-    });
-    if (paymentError) return showFeedback(feedback, paymentError.message, 'error');
-
-    const updatedPaidAmount = Number((Number(debt.paid_amount || 0) + amount).toFixed(2));
-    const status = updatedPaidAmount >= Number(debt.total_amount) ? 'paid' : 'partial';
-    const { error: updateError } = await supabase.from('finance_obligations').update({ paid_amount: updatedPaidAmount, status }).eq('id', debt.id);
-    if (updateError) return showFeedback(feedback, updateError.message, 'error');
-
+    const button=form.querySelector('button');
+    if(button.disabled)return;
+    button.disabled=true;
+    const {error}=await supabase.rpc('pay_jeni_obligation',{p_id:debt.id,p_receipt:form.dataset.receipt ||= crypto.randomUUID(),p_date:fd.get('payment_date'),p_amount:amount,p_account:fd.get('account_id'),p_method:fd.get('payment_method'),p_document:null,p_notes:fd.get('notes')||null});
+    if(error){button.disabled=false;return showFeedback(feedback,error.message,'error');}
     modal.remove();
     await renderDebts();
   });

@@ -249,7 +249,7 @@ export async function reconcileEggSaleTransactions(accounts = null) {
 export function buildFinancialAccountOptions(accounts, { placeholder = 'Selecionar conta' } = {}) {
   const emptyOption = `<option value="">${placeholder}</option>`;
   const options = (accounts || [])
-    .map((account) => `<option value="${account.id}">${account.name}</option>`)
+    .map((account) => `<option value="${account.id}">${account.name.replaceAll("&","&amp;").replaceAll("<","&lt;")}</option>`)
     .join('');
 
   return emptyOption + options;

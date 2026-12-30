@@ -26,7 +26,7 @@ export function members(root,partners,dues,money,actions){
  function render(){
    const filtered=dues.filter(d=>(!who.value||who.value===d.partner_name)&&(!when.value||when.value===d.due_month));
    root.querySelector('.receipts').innerHTML=filtered.slice(page*5,page*5+5).map(d=>`<div class="receipt"><span class="tile green">${icon('Check')}</span><div><b>${esc(d.partner_name)}</b>
-   <small>Quota de ${date(d.due_month,true)} · Pago em ${date(d.payment_date)}</small></div><b>${money(d.amount)}</b></div>`).join('')||'<p>Sem pagamentos neste filtro.</p>';
+   <small>Quota de ${date(d.due_month,true)} · Pago em ${date(d.payment_date)}</small><small>${esc(d.finance_accounts?.account_name)}${d.in_opening?' · Incluída no saldo inicial':''}</small></div><b>${money(d.amount)}</b></div>`).join('')||'<p>Sem pagamentos neste filtro.</p>';
    root.querySelector('.pager span').textContent=filtered.length+' registos · '+money(filtered.reduce((s,d)=>s+Math.round(d.amount*100),0)/100);
    prev.disabled=!page;next.disabled=(page+1)*5>=filtered.length;
  }
@@ -50,6 +50,7 @@ export function members(root,partners,dues,money,actions){
      payment.elements.payment_date.value=now;
      payment.elements.due_month.value=now.slice(0,7);choose();
    }
+   if(form===payment)payment.elements.account_id.value='';
    dialog.showModal();
  }
  root.querySelector('#new-person').onclick=()=>open(person);
@@ -61,6 +62,7 @@ export function members(root,partners,dues,money,actions){
  for(const form of [payment,person]){
    const labels=form===payment?['Sócio','Mês da quota','Data do pagamento','Valor (MT)']:['Nome completo','Email','Telefone','Quota mensal (MT)','Data de adesão','Observações'];
    form.querySelectorAll('input,select,textarea').forEach((el,i)=>{
+     if(el.name==='account_id')return;
      const label=document.createElement('label');label.textContent=labels[i];el.before(label);label.append(el);
    });
    form.addEventListener('submit',()=>{form.querySelector('button').disabled=true});

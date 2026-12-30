@@ -1,3 +1,4 @@
+import {accountField,conditionalAccount} from '../accounts.js';
 import { supabase } from '../core/supabase-client.js';
 import { formatMoney, formatNumber, getCurrentUserId } from '../core/utils.js';
 import { setPageHeader, showFeedback } from '../ui/ui.js';
@@ -45,7 +46,7 @@ export async function renderEggs() {
         <div class="field full"><label>Observações</label><textarea name="notes"></textarea></div>
         <button class="btn btn-primary">Guardar movimento</button></form><div id="layer-feedback"></div></div>
     </div>
-    <div class="card"><h3>Venda de ovos</h3><form id="egg-sale-form" class="form-grid">
+    <div class="card"><h3>Venda de ovos</h3><form id="egg-sale-form" class="form-grid">${await accountField("Conta de entrada")}
       <div class="field"><label>Data</label><input type="date" name="sale_date" value="${today()}" required></div>
       <div class="field"><label>Cliente</label><input name="customer_name" required></div>
       <div class="field"><label>Forma de venda</label><select name="sale_unit"><option value="unit">Unidade</option><option value="tray">Bandeja (30 ovos)</option></select></div>
@@ -64,6 +65,7 @@ export async function renderEggs() {
 
   const paymentStatusField = document.querySelector('#egg-payment-status');
   const paymentMethodField = document.querySelector('#egg-payment-method');
+  conditionalAccount(document.querySelector('#egg-sale-form'),()=>paymentStatusField.value!=='pending');
   paymentStatusField.addEventListener('change', () => {
     paymentMethodField.disabled = paymentStatusField.value === 'pending';
   });
@@ -94,47 +96,13 @@ export async function renderEggs() {
     const totalAmount = Number((quantity * Number(fd.get('unit_price'))).toFixed(2));
     const paymentStatus = fd.get('payment_status') || 'paid';
     const paymentMethod = paymentStatus === 'pending' ? null : fd.get('payment_method');
-    let financialAccount = null;
-
-    if (totalAmount > 0 && paymentStatus !== 'pending') {
-      try {
-        const accounts = await getActiveFinancialAccounts();
-        financialAccount = findAccountByPaymentMethod(accounts, paymentMethod);
-      } catch (accountError) {
-        return showFeedback(feedback, accountError.message, 'error');
-      }
-
-      if (!financialAccount) {
-        return showFeedback(feedback, 'Não existe conta financeira activa para o método de pagamento seleccionado.', 'error');
-      }
-    }
-
     const { data: insertedSale, error: saleError } = await supabase.from('egg_sales').insert({
       sale_date: fd.get('sale_date'), customer_name: fd.get('customer_name'), sale_unit: fd.get('sale_unit'),
       quantity, egg_quantity: eggQuantity, unit_price: Number(fd.get('unit_price')),
-      total_amount: totalAmount, payment_method: paymentMethod,
+      total_amount: totalAmount, payment_method: paymentMethod,account_id:fd.get("account_id")||null,
       notes: fd.get('notes') || null, created_by: getCurrentUserId(),
     }).select('id').single();
     if (saleError) return showFeedback(feedback, saleError.message, 'error');
-
-    if (financialAccount) {
-      try {
-        await createFinancialTransaction({
-          account_id: financialAccount.id,
-          transaction_date: fd.get('sale_date'),
-          direction: 'in',
-          transaction_type: 'sale_payment',
-          amount: totalAmount,
-          reference_type: 'egg_sale',
-          reference_id: insertedSale.id,
-          description: `Recebimento de venda de ovos - ${fd.get('customer_name')}`,
-          notes: fd.get('notes') || null,
-        });
-      } catch (transactionError) {
-        console.error('Erro ao criar movimento financeiro da venda de ovos:', transactionError);
-        return showFeedback(feedback, `A venda foi guardada, mas o movimento financeiro não foi registado: ${transactionError.message}`, 'error');
-      }
-    }
 
     await renderEggs();
   });
@@ -166,7 +134,7 @@ async function openEggPaymentModal(saleId) {
           <span class="badge">Cliente: <strong style="margin-left:6px;">${sale.customer_name}</strong></span>
           <span class="badge">Valor a receber: <strong style="margin-left:6px;">${formatMoney(sale.total_amount)}</strong></span>
         </div>
-        <form id="egg-payment-form" class="form-grid">
+        <form id="egg-payment-form" class="form-grid">${await accountField("Conta de entrada")}
           <div class="field"><label>Data do pagamento</label><input type="date" name="payment_date" value="${today()}" required></div>
           <div class="field"><label>Forma de pagamento</label><select name="payment_method" required><option value="cash">Dinheiro</option><option value="mpesa">M-Pesa</option><option value="emola">e-Mola</option><option value="bank_transfer">Transferência</option></select></div>
           <div class="field full"><label>Observações</label><textarea name="payment_notes"></textarea></div>
@@ -191,12 +159,9 @@ async function openEggPaymentModal(saleId) {
     const paymentMethod = fd.get('payment_method');
 
     try {
-      const account = findAccountByPaymentMethod(accounts, paymentMethod);
-      if (!account) throw new Error('Não existe conta financeira activa para o método de pagamento seleccionado.');
-
       const { data: updatedSale, error: updateError } = await supabase
         .from('egg_sales')
-        .update({ payment_method: paymentMethod })
+        .update({ payment_method: paymentMethod,account_id:fd.get('account_id'),paid_on:fd.get('payment_date') })
         .eq('id', sale.id)
         .is('payment_method', null)
         .select('*')
@@ -204,18 +169,6 @@ async function openEggPaymentModal(saleId) {
 
       if (updateError) throw updateError;
       if (!updatedSale) throw new Error('Esta venda de ovos já foi paga.');
-
-      await createFinancialTransaction({
-        account_id: account.id,
-        transaction_date: fd.get('payment_date'),
-        direction: 'in',
-        transaction_type: 'sale_payment',
-        amount: updatedSale.total_amount,
-        reference_type: 'egg_sale',
-        reference_id: updatedSale.id,
-        description: `Recebimento de venda de ovos - ${updatedSale.customer_name}`,
-        notes: fd.get('payment_notes') || updatedSale.notes || null,
-      });
 
       modal.remove();
       await renderEggs();

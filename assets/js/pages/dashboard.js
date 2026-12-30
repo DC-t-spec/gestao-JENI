@@ -10,7 +10,7 @@ import {
   getFinancialAccountBalances,
   getActiveFinancialAccounts,
   getReceivablesSummary,
-  reconcileEggSaleTransactions,
+
   validateFinancialAccountBalances,
 } from '../services/financial.service.js';
 
@@ -19,7 +19,7 @@ function normalizeAccountBalancesByType(accounts) {
     const accountType = String(account?.type || '').trim().toLowerCase();
     if (!accountType) return map;
 
-    map[accountType] = Number(account?.current_balance || 0);
+    map[accountType] = (map[accountType]||0)+Number(account?.current_balance || 0);
     return map;
   }, {});
 }
@@ -185,15 +185,6 @@ export async function renderDashboard() {
     return;
   }
 
-  try {
-    const { skippedSales } = await reconcileEggSaleTransactions(activeAccounts);
-    if (skippedSales.length) {
-      console.warn('Vendas de ovos sem conta financeira activa:', skippedSales);
-    }
-  } catch (reconciliationError) {
-    console.error('Erro ao regularizar movimentos financeiros das vendas de ovos:', reconciliationError);
-  }
-
   const [rawFinancialBalances, { data: allTransactions, error: transactionsError }] = await Promise.all([
     getFinancialAccountBalances().catch(() => []),
     supabase
@@ -273,7 +264,7 @@ export async function renderDashboard() {
         <div class="section-title">
           <div>
             <h3>Caixa e contas</h3>
-            <div class="muted">Saldos por conta financeira</div>
+            <div class="muted">Movimentos líquidos da avicultura por conta</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-secondary" id="btn-manual-deposit">Depositar valor</button>
@@ -287,7 +278,7 @@ export async function renderDashboard() {
           <div class="card stat"><h4>e-Mola JENI</h4><strong>${formatMoney(balanceByType.emola ?? 0)}</strong></div>
           <div class="card stat"><h4>Conta bancária</h4><strong>${formatMoney(balanceByType.bank ?? 0)}</strong></div>
           <div class="card stat"><h4>Cartão / POS</h4><strong>${formatMoney(balanceByType.card ?? 0)}</strong></div>
-          <div class="card stat"><h4>Total disponível</h4><strong>${formatMoney(totalAvailableBalance)}</strong></div>
+          <div class="card stat"><h4>Saldo das operações</h4><strong>${formatMoney(totalAvailableBalance)}</strong></div>
         </div>
       </div>
 

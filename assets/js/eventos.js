@@ -137,7 +137,7 @@ export async function events(root,transactions,refresh,go){
       if(!accounts.length)return go('financeiro');
       const form=open('Pagamento do evento',`<p>Regista só o valor da JENI. Este lançamento entra directamente no Financeiro. Se já existe uma conta a receber, liquida-a no Financeiro.</p>
         ${pick('Tipo','category',pairs(categories))}${field('Data','date','date')}
-        ${pick('Conta','account',accounts.map(a=>[a.id,a.account_name]))}
+        ${pick('Conta','account',[['','Seleccione a conta'],...accounts.map(a=>[a.id,a.account_name])])}
         ${pick('Método','method',[['cash','Dinheiro'],['mpesa','M-Pesa'],['emola','e-Mola'],['bank_transfer','Transferência'],['card','Cartão']])}
         ${field('Bilhetes vendidos','tickets')}${field('Valor total em MT','amount')}`,(d,id,user)=>{
           const expense=d.category==='Despesa';

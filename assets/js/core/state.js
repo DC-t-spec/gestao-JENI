@@ -63,6 +63,7 @@ export async function getSalePayments(saleId) {
 }
 
 export async function createSalePayment({
+  accountId,
   saleId,
   paymentDate,
   amountPaid,
@@ -94,7 +95,7 @@ export async function createSalePayment({
   }
 
   const payload = {
-    sale_id: saleId,
+    sale_id: saleId,account_id:accountId,
     payment_date: paymentDate,
     amount_paid: numericAmount,
     payment_method: paymentMethod || null,

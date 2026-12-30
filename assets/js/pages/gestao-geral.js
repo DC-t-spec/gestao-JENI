@@ -1,3 +1,4 @@
+import {accountField,conditionalAccount} from '../accounts.js';
 import { supabase } from '../core/supabase-client.js';
 import { canAccessAdmin, formatMoney, getCurrentUserId } from '../core/utils.js';
 import { setPageHeader, showFeedback } from '../ui/ui.js';
@@ -35,12 +36,12 @@ export async function renderGeneralManagement() {
       <div class="card stat"><h4>Receita geral</h4><strong>${formatMoney(s.total_income)}</strong></div>
     </div>
     <div class="split">
-      <div class="card"><h3>Ganho de projecto</h3><form id="project-form" class="form-grid">
+      <div class="card"><h3>Ganho de projecto</h3><form id="project-form" class="form-grid">${await accountField("Conta de entrada")}
         <input name="project_name" placeholder="Nome do projecto" required><input name="client_name" placeholder="Cliente/financiador">
         <input type="date" name="received_date" required><input type="number" min="0" step="0.01" name="income_amount" placeholder="Valor recebido" required>
         <textarea name="notes" placeholder="Observações"></textarea><button class="btn btn-primary">Guardar ganho</button>
       </form><div id="project-feedback"></div></div>
-      <div class="card"><h3>Quota de sócio</h3><form id="due-form" class="form-grid">
+      <div class="card"><h3>Quota de sócio</h3><form id="due-form" class="form-grid">${await accountField("Conta de entrada")}
         <input name="partner_name" placeholder="Nome do sócio" required><input type="month" name="due_month" required>
         <input type="date" name="payment_date" required><input type="number" min="0" step="0.01" name="amount" value="100" required>
         <button class="btn btn-primary">Guardar quota</button></form><div id="due-feedback"></div></div>
@@ -59,11 +60,11 @@ export async function renderGeneralManagement() {
     <div class="card"><h3>Tarefas dos utilizadores</h3><div class="table-wrap"><table><thead><tr><th>Tarefa</th><th>Responsável</th><th>Prazo</th><th>Prioridade</th><th>Estado</th></tr></thead><tbody>
     ${(tasks || []).map(t => `<tr><td>${t.title}</td><td>${t.profiles?.full_name || t.profiles?.email || '-'}</td><td>${t.due_date || '-'}</td><td>${t.priority}</td><td>${t.status}</td></tr>`).join('') || '<tr><td colspan="5">Sem tarefas.</td></tr>'}</tbody></table></div></div>
   </div>`;
-  bind('#project-form', '#project-feedback', 'company_projects', fd => ({
+  bind('#project-form', '#project-feedback', 'company_projects', fd => ({account_id:fd.get('account_id'),
     project_name: fd.get('project_name'), client_name: fd.get('client_name') || null, received_date: fd.get('received_date'),
     income_amount: Number(fd.get('income_amount')), notes: fd.get('notes') || null, created_by: getCurrentUserId(),
   }));
-  bind('#due-form', '#due-feedback', 'partner_dues', fd => ({
+  bind('#due-form', '#due-feedback', 'partner_dues', fd => ({account_id:fd.get('account_id'),
     partner_name: fd.get('partner_name'), due_month: `${fd.get('due_month')}-01`, payment_date: fd.get('payment_date'),
     amount: Number(fd.get('amount')), created_by: getCurrentUserId(),
   }));
